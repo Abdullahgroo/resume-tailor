@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>ResumeTailor AI – Free Forever</title>
+
+  <!-- External CDN libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+  <!-- App stylesheet -->
+  <link rel="stylesheet" href="css/styles.css"/>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════
+     GLOBAL UI COMPONENTS
+═══════════════════════════════════════ -->
+
+<!-- Toast notifications -->
+<div id="toast-root"></div>
+
+<!-- PDF building overlay -->
+<div id="pdf-overlay" class="pdf-loading-overlay" style="display:none">
+  <div class="pdf-box">
+    <div class="spin-el" style="font-size:28px">⚙️</div>
+    <p class="sy" style="font-size:15px;font-weight:700;margin:12px 0 5px">Building PDF…</p>
+    <p style="font-size:12px;color:var(--mu)">Just a second.</p>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     AUTH MODAL  (Sign In / Sign Up)
+═══════════════════════════════════════ -->
+<div id="auth-modal" class="overlay" style="display:none"
+     onclick="if(event.target===this)closeAuthModal()">
+  <div class="modal">
+    <div style="text-align:center;margin-bottom:8px">
+      <div class="logo-ic" style="margin:0 auto 10px;width:44px;height:44px;font-size:20px">⚡</div>
+      <h2 class="sy" style="font-size:21px;margin-bottom:5px">ResumeTailor AI</h2>
+      <p style="font-size:13px;color:var(--mu)">Your resumes &amp; history saved to your account</p>
+    </div>
+
+    <div class="auth-tabs" style="margin-top:18px">
+      <button class="atab on" id="at-signin" onclick="showAuthTab('signin')">Sign In</button>
+      <button class="atab"    id="at-signup" onclick="showAuthTab('signup')">Create Account</button>
+    </div>
+
+    <!-- Sign In panel -->
+    <div id="auth-signin">
+      <div style="margin-bottom:14px">
+        <label class="lbl">Email</label>
+        <input type="email" id="si-email" placeholder="you@example.com"
+               onkeydown="if(event.key==='Enter')handleSignIn()"/>
+        <p class="field-err" id="si-email-err"></p>
+      </div>
+      <div style="margin-bottom:6px;position:relative">
+        <label class="lbl">Password</label>
+        <input type="password" id="si-pass" placeholder="Your password"
+               onkeydown="if(event.key==='Enter')handleSignIn()"
+               style="padding-right:40px"/>
+        <button onclick="toggleEye('si-pass',this)"
+                style="position:absolute;right:12px;bottom:12px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--mu)">👁</button>
+        <p class="field-err" id="si-pass-err"></p>
+      </div>
+      <p class="field-err on" id="si-err" style="margin-bottom:10px;font-size:12px"></p>
+      <button class="btn btn-g" style="width:100%;margin-bottom:10px" onclick="handleSignIn()">Sign In →</button>
+      <p style="text-align:center;font-size:12.5px;color:var(--mu)">
+        No account? <span onclick="showAuthTab('signup')" style="color:var(--g);cursor:pointer;font-weight:600">Create one free</span>
+      </p>
+    </div>
+
+    <!-- Sign Up panel -->
+    <div id="auth-signup" style="display:none">
+      <div style="margin-bottom:14px">
+        <label class="lbl">Full Name</label>
+        <input type="text" id="su-name" placeholder="Kartikey Tiwari"
+               onkeydown="if(event.key==='Enter')handleSignUp()"/>
+        <p class="field-err" id="su-name-err"></p>
+      </div>
+      <div style="margin-bottom:14px">
+        <label class="lbl">Email</label>
+        <input type="email" id="su-email" placeholder="you@example.com"
+               onkeydown="if(event.key==='Enter')handleSignUp()"/>
+        <p class="field-err" id="su-email-err"></p>
+      </div>
+      <div style="margin-bottom:14px;position:relative">
+        <label class="lbl">Password <span style="font-weight:400;text-transform:none;letter-spacing:0;font-size:10px;color:var(--mu)">(min 8 chars)</span></label>
+        <input type="password" id="su-pass" placeholder="Min 8 characters"
+               oninput="onStrength(this.value)"
+               onkeydown="if(event.key==='Enter')handleSignUp()"
+               style="padding-right:40px"/>
+        <button onclick="toggleEye('su-pass',this)"
+                style="position:absolute;right:12px;bottom:12px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--mu)">👁</button>
+        <div class="strength-bar" id="strength-bar" style="width:0%;margin-top:5px"></div>
+        <p class="field-err" id="su-pass-err"></p>
+      </div>
+      <div style="margin-bottom:6px;position:relative">
+        <label class="lbl">Confirm Password</label>
+        <input type="password" id="su-pass2" placeholder="Repeat password"
+               onkeydown="if(event.key==='Enter')handleSignUp()"
+               style="padding-right:40px"/>
+        <button onclick="toggleEye('su-pass2',this)"
+                style="position:absolute;right:12px;bottom:12px;background:none;border:none;cursor:pointer;font-size:16px;color:var(--mu)">👁</button>
+        <p class="field-err" id="su-pass2-err"></p>
+      </div>
+      <p class="field-err on" id="su-err" style="margin-bottom:10px;font-size:12px"></p>
+      <button class="btn btn-g" style="width:100%;margin-bottom:10px" onclick="handleSignUp()">Create Account →</button>
+      <p style="text-align:center;font-size:12.5px;color:var(--mu)">
+        Have account? <span onclick="showAuthTab('signin')" style="color:var(--g);cursor:pointer;font-weight:600">Sign in</span>
+      </p>
+    </div>
+
+    <div class="divider"><span>100% Free · No server · Data stays on your device</span></div>
+    <p class="mn" style="font-size:10px;color:var(--mu);text-align:center">Credentials stored locally in your browser only.</p>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     GROQ KEY MODAL
+═══════════════════════════════════════ -->
+<div id="key-modal" class="overlay" style="display:none"
+     onclick="if(event.target===this)closeKeyModal()">
+  <div class="modal">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px">
+      <div class="logo-ic">🔑</div>
+      <div>
+        <h2 class="sy" style="font-size:17px">Add Free Groq API Key</h2>
+        <p style="font-size:12px;color:var(--mu)">Saved to your account forever</p>
+      </div>
+    </div>
+
+    <div style="background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:2px solid #86efac;border-radius:12px;padding:16px 18px;margin-bottom:16px">
+      <p class="sy" style="font-size:13px;font-weight:700;color:var(--gd);margin-bottom:10px">3 steps – 2 minutes:</p>
+      <div style="display:flex;gap:9px;align-items:flex-start;margin-bottom:8px">
+        <span class="step-pill">1</span>
+        <span style="font-size:13px;line-height:1.6;padding-top:2px">Go to <a href="https://console.groq.com" target="_blank" style="color:var(--g);font-weight:700;text-decoration:underline">console.groq.com</a> — sign up free.</span>
+      </div>
+      <div style="display:flex;gap:9px;align-items:flex-start;margin-bottom:8px">
+        <span class="step-pill">2</span>
+        <span style="font-size:13px;line-height:1.6;padding-top:2px">Click <strong>API Keys → Create Key</strong> → copy it.</span>
+      </div>
+      <div style="display:flex;gap:9px;align-items:flex-start">
+        <span class="step-pill">3</span>
+        <span style="font-size:13px;line-height:1.6;padding-top:2px">Paste below and click Save.</span>
+      </div>
+    </div>
+
+    <div id="key-existing" style="display:none;align-items:center;gap:8px;padding:9px 13px;background:#f0fdf4;border-radius:9px;border:1px solid #86efac;margin-bottom:13px">
+      <span style="color:var(--g);font-size:14px">✓</span>
+      <span id="key-existing-txt" class="mn" style="font-size:11px;color:var(--gd);flex:1"></span>
+      <button onclick="clearGroqKey()" style="background:none;border:none;cursor:pointer;font-size:11px;color:var(--red);text-decoration:underline;font-family:'JetBrains Mono',monospace">Clear</button>
+    </div>
+
+    <label class="lbl">Your Groq API Key</label>
+    <input type="password" id="key-input" placeholder="gsk_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" style="margin-bottom:5px"/>
+    <p class="field-err" id="key-err">Must start with "gsk_" and be at least 20 characters.</p>
+    <button class="btn btn-g" style="width:100%;margin-top:12px" onclick="saveGroqKey()">🔑 Save Key to Account</button>
+    <button class="btn btn-o" style="width:100%;margin-top:8px"  onclick="closeKeyModal()">Cancel</button>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════
+     PROFILE MODAL
+═══════════════════════════════════════ -->
+<div id="profile-modal" class="overlay" style="display:none"
+     onclick="if(event.target===this)closeProfileModal()">
+  <div class="modal modal-sm">
+    <div id="profile-body"></div>
+    <button class="btn btn-o" style="width:100%;margin-top:10px" onclick="closeProfileModal()">Close</button>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: LANDING
+═══════════════════════════════════════════════════ -->
+<div id="page-landing" class="page on">
+  <nav class="nav">
+    <div class="logo" onclick="go('landing')">
+      <div class="logo-ic">⚡</div>
+      <span class="logo-tx">ResumeTailor AI</span>
+      <span class="pill" style="margin-left:6px">FREE</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span id="land-kbadge" style="display:none;background:#f0fdf4;color:var(--g);padding:4px 10px;border-radius:8px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;border:1px solid #86efac">✓ Key Saved</span>
+      <button class="btn btn-o sm hide-mobile" id="land-hist-btn" onclick="go('history')" style="display:none">📋 History</button>
+      <button class="btn btn-g sm" onclick="go('dashboard')">⚡ Get Started</button>
+      <div style="position:relative" id="land-av-wrap" style="display:none">
+        <div class="av" id="land-av" onclick="toggleMenu('land-menu')">?</div>
+        <div id="land-menu" class="umenu" style="display:none">
+          <div class="umenu-item" onclick="openProfileModal()">👤 My Profile</div>
+          <div class="umenu-item" onclick="go('history')">📋 My History</div>
+          <div class="umenu-item" onclick="openKeyModal()">🔑 Groq Key</div>
+          <div class="umenu-sep"></div>
+          <div class="umenu-item danger" onclick="authSignOut()">↩ Sign Out</div>
+        </div>
+      </div>
+      <button class="btn btn-o sm" id="land-signin-btn" onclick="openAuthModal()">Sign In</button>
+    </div>
+  </nav>
+
+  <div class="hero afu">
+    <div class="hero-badge"><span class="dot pulse-el"></span> Groq · Llama 3.3 70B · 100% Free</div>
+    <h1>Stop Getting<br/><span style="color:var(--g)">Filtered Out.</span></h1>
+    <p>Upload your resume PDF or paste a link. Add a job URL. AI rewrites your resume to beat ATS filters in seconds.</p>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-g" style="font-size:15px;padding:13px 28px" onclick="go('dashboard')">Tailor My Resume →</button>
+      <button class="btn btn-o" style="font-size:15px;padding:13px 28px" onclick="go('history')">📋 View History</button>
+    </div>
+  </div>
+
+  <div class="info-banner">
+    <span style="font-size:28px">🎁</span>
+    <div>
+      <p class="sy" style="font-weight:700;font-size:15px;color:var(--gd);margin-bottom:5px">Completely Free — No Credit Card Ever</p>
+      <p style="font-size:13px;color:#166534;line-height:1.65">
+        Uses <strong>Groq's free API</strong> (Llama 3.3 70B).
+        Sign up at <a href="https://console.groq.com" target="_blank" style="color:var(--g);font-weight:700;text-decoration:underline">console.groq.com</a>
+        → copy your key → paste once → saved to your account permanently.
+      </p>
+    </div>
+  </div>
+
+  <div class="feat-grid">
+    <div class="card"><div class="feat-ic">🔐</div><h3 class="sy" style="font-size:14px;margin-bottom:6px">Accounts &amp; Auth</h3><p style="font-size:13px;color:var(--mu);line-height:1.6">Sign up free. History, key &amp; settings saved securely to your account.</p></div>
+    <div class="card"><div class="feat-ic">📂</div><h3 class="sy" style="font-size:14px;margin-bottom:6px">PDF / URL Upload</h3><p style="font-size:13px;color:var(--mu);line-height:1.6">Upload PDF, paste a resume link, or type your resume — all supported.</p></div>
+    <div class="card"><div class="feat-ic">🔗</div><h3 class="sy" style="font-size:14px;margin-bottom:6px">Job URL Fetch</h3><p style="font-size:13px;color:var(--mu);line-height:1.6">Paste any LinkedIn / Indeed / Naukri URL — job description fetched automatically.</p></div>
+    <div class="card"><div class="feat-ic">📄</div><h3 class="sy" style="font-size:14px;margin-bottom:6px">ATS-Safe PDF</h3><p style="font-size:13px;color:var(--mu);line-height:1.6">Download a professionally formatted, ATS-safe PDF — ready to send instantly.</p></div>
+  </div>
+
+  <div style="padding:0 20px 60px">
+    <div class="cta-band">
+      <h2>Your next job is one tailored resume away.</h2>
+      <p>60 seconds. No payment. Upload PDF. Paste URL. Done.</p>
+      <button class="btn btn-g" style="font-size:15px;padding:13px 28px;position:relative" onclick="go('dashboard')">Start Tailoring Free →</button>
+    </div>
+  </div>
+
+  <div style="border-top:1px solid var(--bdr);padding:16px;text-align:center">
+    <p class="mn" style="font-size:11px;color:var(--mu)">Vanilla JS · Groq Llama 3.3 · PDF.js · jsPDF · localStorage auth</p>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: DASHBOARD
+═══════════════════════════════════════════════════ -->
+<div id="page-dashboard" class="page">
+  <nav class="nav">
+    <div class="logo" onclick="go('landing')">
+      <div class="logo-ic" style="width:28px;height:28px;font-size:14px">⚡</div>
+      <span class="logo-tx" style="font-size:14px">ResumeTailor AI</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <button class="btn btn-o sm" id="dash-key-btn" onclick="openKeyModal()">🔑 <span id="dash-klbl">Add Key</span></button>
+      <button class="btn btn-o sm hide-mobile" onclick="go('history')">📋 History</button>
+      <div style="position:relative">
+        <div class="av" id="dash-av" onclick="toggleMenu('dash-menu')">?</div>
+        <div id="dash-menu" class="umenu" style="display:none">
+          <div class="umenu-item" onclick="openProfileModal()">👤 My Profile</div>
+          <div class="umenu-item" onclick="openKeyModal()">🔑 Groq Key</div>
+          <div class="umenu-item" onclick="go('history')">📋 History</div>
+          <div class="umenu-sep"></div>
+          <div class="umenu-item danger" onclick="authSignOut()">↩ Sign Out</div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div style="max-width:980px;margin:0 auto;padding:24px 16px">
+    <div style="margin-bottom:20px">
+      <h1 class="sy" style="font-size:23px;margin-bottom:5px">Dashboard</h1>
+      <p id="dash-sub" style="font-size:13px;color:var(--mu)">Upload resume + add job URL. AI tailors it and you download a ready-to-send PDF.</p>
+    </div>
+
+    <!-- No-key warning banner -->
+    <div id="no-key-warn" style="display:none;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:2px solid #86efac;border-radius:12px;padding:16px 18px;margin-bottom:18px">
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <span style="font-size:22px;flex-shrink:0">🔑</span>
+        <div>
+          <p class="sy" style="font-weight:700;font-size:14px;color:var(--gd);margin-bottom:4px">Add your free Groq API key to start tailoring</p>
+          <p style="font-size:12.5px;color:#166534;line-height:1.6;margin-bottom:10px">
+            Free at <a href="https://console.groq.com" target="_blank" style="color:var(--g);font-weight:700">console.groq.com</a> → API Keys → Create → paste once. Saved forever.
+          </p>
+          <button class="btn btn-g sm" onclick="openKeyModal()">🔑 Add Free Key</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="g2" style="margin-bottom:16px">
+
+      <!-- ── RESUME CARD ── -->
+      <div class="card">
+        <p class="lbl" style="margin-bottom:10px">📄 Your Resume</p>
+        <div class="inp-tabs">
+          <button class="itab on" id="rt-upload" onclick="switchTab('r','upload')">⬆ Upload PDF</button>
+          <button class="itab"    id="rt-url"    onclick="switchTab('r','url')">🔗 Resume URL</button>
+          <button class="itab"    id="rt-paste"  onclick="switchTab('r','paste')">✏ Paste</button>
+        </div>
+
+        <!-- Tab: Upload PDF -->
+        <div id="rp-upload">
+          <div class="dropzone" id="drop-zone"
+               onclick="document.getElementById('file-input').click()"
+               ondragover="event.preventDefault();this.classList.add('drag')"
+               ondragleave="this.classList.remove('drag')"
+               ondrop="handleDrop(event)">
+            <input type="file" id="file-input" accept=".pdf" style="display:none"
+                   onchange="handleFile(this.files[0])"/>
+            <div style="font-size:36px;margin-bottom:10px">📂</div>
+            <p class="sy" style="font-weight:700;font-size:14px;margin-bottom:5px">Click or drag your resume PDF here</p>
+            <p style="font-size:12px;color:var(--mu)">PDF only · text extracted automatically</p>
+          </div>
+          <div id="file-chip" class="file-chip" style="display:none">
+            <span style="font-size:18px">✅</span>
+            <span id="file-name" class="fname"></span>
+            <button onclick="clearFile()" style="background:none;border:none;cursor:pointer;font-size:16px;color:var(--mu);flex-shrink:0">✕</button>
+          </div>
+          <div id="upload-pbar" class="pbar"><div id="upload-fill" class="pfill" style="width:0%"></div></div>
+          <p id="upload-stat" class="mn" style="font-size:10px;color:var(--mu);margin-top:7px">No file selected</p>
+        </div>
+
+        <!-- Tab: Resume URL -->
+        <div id="rp-url" style="display:none">
+          <div class="url-row">
+            <input type="text" id="resume-url-input"
+                   placeholder="https://drive.google.com/… or any direct link to your resume"/>
+            <button class="btn btn-g sm" id="resume-url-btn" onclick="fetchResumeURL()" style="flex-shrink:0">Fetch →</button>
+          </div>
+          <div id="resume-url-status" class="url-status"></div>
+          <textarea id="resume-url-text" rows="9" readonly
+                    placeholder="Resume text will appear here after fetching…"
+                    style="background:#fff;font-size:12px"></textarea>
+          <p id="resume-url-ct" class="mn" style="font-size:10px;color:var(--mu);margin-top:5px">0 chars</p>
+          <p class="mn" style="font-size:10px;color:var(--mu);margin-top:4px;line-height:1.6">ℹ Google Drive / Dropbox / GitHub Raw / personal site URL. Direct PDF links auto-extracted.</p>
+        </div>
+
+        <!-- Tab: Paste Text -->
+        <div id="rp-paste" style="display:none">
+          <textarea id="resume-paste-text" rows="14"
+            placeholder="KARTIKEY TIWARI&#10;kartikwork0805@gmail.com ⋄ +91-XXXXXXXXXX ⋄ LinkedIn ⋄ GitHub&#10;&#10;EDUCATION&#10;B.Tech Computer Science — IIIT Surat  2022–2026 | GPA: 7.93&#10;&#10;EXPERIENCE&#10;Software Engineer Intern — Acme Corp  June 2024 – Aug 2024&#10;HTML, CSS, ReactJS, NodeJS, MongoDB&#10;– Built role-based auth system&#10;– Reduced API response time by 40%&#10;&#10;TECHNICAL SKILLS&#10;Languages: C/C++, Python, JavaScript&#10;Frameworks: React, Node.js, Express"
+            oninput="document.getElementById('paste-ct').textContent=this.value.length+' chars'"></textarea>
+          <p id="paste-ct" class="mn" style="font-size:10px;color:var(--mu);margin-top:5px">0 chars</p>
+        </div>
+      </div>
+
+      <!-- ── JOB DESCRIPTION CARD ── -->
+      <div class="card">
+        <p class="lbl" style="margin-bottom:10px">💼 Job Description</p>
+        <div class="inp-tabs">
+          <button class="itab on" id="jt-url"   onclick="switchTab('j','url')">🔗 Job URL</button>
+          <button class="itab"    id="jt-paste" onclick="switchTab('j','paste')">✏ Paste</button>
+        </div>
+
+        <!-- Tab: Job URL -->
+        <div id="jp-url">
+          <div class="url-row">
+            <input type="text" id="jd-url-input"
+                   placeholder="https://linkedin.com/jobs/view/… or Indeed / Naukri / company URL"/>
+            <button class="btn btn-g sm" id="jd-url-btn" onclick="fetchJD()" style="flex-shrink:0">Fetch →</button>
+          </div>
+          <div id="jd-url-status" class="url-status"></div>
+          <textarea id="jd-url-text" rows="11" readonly
+                    placeholder="Job description text will appear here…"
+                    style="background:#fff;font-size:12px"></textarea>
+          <p id="jd-url-ct" class="mn" style="font-size:10px;color:var(--mu);margin-top:5px">0 chars</p>
+          <p class="mn" style="font-size:10px;color:var(--mu);margin-top:4px;line-height:1.6">ℹ Works with LinkedIn, Indeed, Glassdoor, Naukri, company career pages. Blocked? Use Paste tab.</p>
+        </div>
+
+        <!-- Tab: Paste Text -->
+        <div id="jp-paste" style="display:none">
+          <textarea id="jd-paste-text" rows="14"
+            placeholder="Software Engineer — Google&#10;&#10;Requirements:&#10;• 2+ years in software development&#10;• Strong proficiency in Python, Go or Java&#10;• Experience with distributed systems&#10;• Familiarity with Kubernetes and Docker&#10;• Excellent DSA skills"
+            oninput="document.getElementById('jd-paste-ct').textContent=this.value.length+' chars'"></textarea>
+          <p id="jd-paste-ct" class="mn" style="font-size:10px;color:var(--mu);margin-top:5px">0 chars</p>
+        </div>
+      </div>
+    </div><!-- /.g2 -->
+
+    <!-- Tailor button -->
+    <div style="text-align:center;margin-bottom:24px">
+      <button id="tailor-btn" class="btn btn-g"
+              style="font-size:16px;padding:15px 52px;min-width:240px;border-radius:12px;box-shadow:0 4px 16px rgba(22,163,74,.3)"
+              onclick="handleTailor()">
+        ⚡ Tailor My Resume
+      </button>
+      <p style="font-size:11px;color:var(--mu);margin-top:8px" class="mn">~10–20 seconds · powered by Groq Llama 3.3 · free</p>
+    </div>
+
+    <!-- Loading state -->
+    <div id="loading-card" class="card" style="display:none;text-align:center;padding:40px 20px">
+      <div class="spin-el" style="font-size:30px">⚙️</div>
+      <p class="sy" style="font-size:16px;font-weight:700;margin:14px 0 6px">Tailoring your resume…</p>
+      <p id="loading-msg" style="font-size:13px;color:var(--mu)">Analyzing resume and job requirements…</p>
+    </div>
+
+    <!-- Result area (injected by tailor.js) -->
+    <div id="result-area" style="display:none"></div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════
+     PAGE: HISTORY
+═══════════════════════════════════════════════════ -->
+<div id="page-history" class="page">
+  <nav class="nav">
+    <div style="display:flex;align-items:center;gap:10px">
+      <button class="btn btn-o sm" style="padding:7px 11px" onclick="go('landing')">←</button>
+      <div class="logo" onclick="go('landing')">
+        <div class="logo-ic" style="width:28px;height:28px;font-size:14px">📋</div>
+        <span class="logo-tx" style="font-size:14px">My History</span>
+      </div>
+    </div>
+    <button class="btn btn-g sm" onclick="go('dashboard')">⚡ New Tailor</button>
+  </nav>
+
+  <div style="max-width:960px;margin:0 auto;padding:24px 16px">
+    <div style="margin-bottom:18px">
+      <h1 class="sy" style="font-size:23px;margin-bottom:5px">Saved Resumes</h1>
+      <p id="hist-count" class="mn" style="font-size:11px;color:var(--mu)">0 saved</p>
+    </div>
+    <div id="hist-empty" class="card" style="display:none;text-align:center;padding:60px 20px">
+      <p style="font-size:36px;margin-bottom:14px">📋</p>
+      <p class="sy" style="font-size:16px;font-weight:700;margin-bottom:8px">No history yet</p>
+      <p style="font-size:13px;color:var(--mu);margin-bottom:20px">Tailor your first resume to see it saved here.</p>
+      <button class="btn btn-g" onclick="go('dashboard')">⚡ Go to Dashboard</button>
+    </div>
+    <div id="hist-content" class="g2" style="display:none;align-items:start">
+      <div id="hist-list" style="display:flex;flex-direction:column;gap:9px"></div>
+      <div id="hist-detail"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════════════════════════
+     JAVASCRIPT — load order matters
+     1. auth.js    — storage, user accounts, sessions
+     2. ui.js      — routing, modals, menus, UI sync
+     3. fetch.js   — PDF.js extraction + URL fetching
+     4. tailor.js  — Groq API, result renderer, history
+     5. pdf.js     — PDF generator
+═══════════════════════════════════════════════════ -->
+<script src="js/auth.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/fetch.js"></script>
+<script src="js/tailor.js"></script>
+<script src="js/pdf.js"></script>
+
+<script>
+  /* ── App Init ── */
+  syncUI();
+  var _u = currentUser();
+  if (_u) toast('Welcome back, ' + _u.name.split(' ')[0] + '! 👋', 'ok');
+</script>
+</body>
+</html>
